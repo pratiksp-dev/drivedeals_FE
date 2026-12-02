@@ -26,7 +26,6 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
-    "@rollup/rollup-win32-x64-msvc": "^4.65.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.0.1",
     "@types/node": "^22.9.0",
