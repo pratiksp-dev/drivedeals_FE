@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: drivedeals-frontend
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_ENVIRONMENT
+        value: production
+      - key: VITE_PRODUCTION_URL
+        sync: false

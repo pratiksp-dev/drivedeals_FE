@@ -19,7 +19,8 @@ const sanitizeUrl = (url) => {
 const rawEnv = (import.meta.env.VITE_ENVIRONMENT || '').trim().toLowerCase();
 const currentEnvMode = rawEnv || (import.meta.env.DEV ? ENV_MODES.LOCAL : ENV_MODES.PRODUCTION);
 
-const prodApiUrl = sanitizeUrl(import.meta.env.VITE_PRODUCTION_URL) || 'https://api.drivedeals.in/api/v1';
+const prodApiUrl = sanitizeUrl(import.meta.env.VITE_PRODUCTION_URL || import.meta.env.VITE_API_URL) || 'https://api.drivedeals.in/api/v1';
+const prodSocketUrl = sanitizeUrl(import.meta.env.VITE_PRODUCTION_SOCKET_URL) || prodApiUrl;
 const localApiUrl = sanitizeUrl(import.meta.env.VITE_LOCAL_URL) || 'http://localhost:8080/api/v1';
 const localSocketUrl = sanitizeUrl(import.meta.env.VITE_LOCAL_SOCKET_URL) || 'http://localhost:8085';
 
