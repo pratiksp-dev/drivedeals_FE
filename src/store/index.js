@@ -222,8 +222,8 @@ export const useAppStore = create((set, get) => ({
   },
 
   logout: () => {
-    // Only clear this browser tab's sessionStorage so other tabs remain active
-    clearAuthSession();
+    const role = get().currentUser?.role;
+    clearAuthSession(role && role !== 'PUBLIC' ? role : null);
     set({
       token: null,
       currentUser: GUEST_USER,
@@ -303,7 +303,13 @@ export const useAppStore = create((set, get) => ({
             fuelType: variantData.fuelType || 'PETROL',
             transmission: variantData.transmission || 'MANUAL',
             exShowroomPrice: carData.illustrativeStartingPrice || 800000,
-            keyFeatures: Array.isArray(variantData.keyFeatures) ? variantData.keyFeatures.join(', ') : 'Touchscreen, Reverse Camera'
+            keyFeatures: Array.isArray(variantData.keyFeatures)
+              ? JSON.stringify(variantData.keyFeatures)
+              : JSON.stringify(
+                  typeof variantData.keyFeatures === 'string' && variantData.keyFeatures.trim()
+                    ? variantData.keyFeatures.split(',').map((s) => s.trim()).filter(Boolean)
+                    : ['Touchscreen', 'Reverse Camera']
+                )
           }
         ] : []
       };
@@ -1372,6 +1378,7 @@ export const useAppStore = create((set, get) => ({
   },
 
   fetchAdminOverview: async () => {
+    if (get().adminLoading) return;
     set({ adminLoading: true });
     try {
       await Promise.allSettled([

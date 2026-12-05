@@ -25,7 +25,9 @@ export const QuotationComposer = ({
 
   const carBrand = car?.brand || group?.carBrand || (group?.carModel && group.carModel.split(' ')[0]) || '';
   const dealerBrand = currentUser?.brand || dealer?.brand || '';
-  const isBrandMismatch = carBrand && dealerBrand && dealerBrand !== 'ALL' && dealerBrand.toLowerCase() !== carBrand.toLowerCase();
+  const dealerBrandUpper = dealerBrand.trim().toUpperCase();
+  const isAllBrand = ['ALL', 'MULTI_BRAND', 'MULTI-BRAND', 'MULTI BRAND', 'MULTI-BRAND NETWORK', 'ALL BRANDS'].includes(dealerBrandUpper);
+  const isBrandMismatch = carBrand && dealerBrand && !isAllBrand && dealerBrand.toLowerCase() !== carBrand.toLowerCase();
 
   // Form State - purely dynamic from selected collective variant
   const basePrice = Number(variant?.exShowroomPrice || group?.variant?.exShowroomPrice || car?.illustrativeStartingPrice || 0);

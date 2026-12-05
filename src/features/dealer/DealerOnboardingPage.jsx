@@ -28,14 +28,14 @@ const STEPS = [
 ];
 
 const BRAND_OPTIONS = [
-  'Mahindra',
-  'Hyundai',
-  'Tata',
-  'Maruti Suzuki',
-  'Kia',
-  'Toyota',
-  'Honda',
-  'Multi-Brand Network',
+  { label: 'Mahindra', value: 'Mahindra' },
+  { label: 'Hyundai', value: 'Hyundai' },
+  { label: 'Tata', value: 'Tata' },
+  { label: 'Maruti Suzuki', value: 'Maruti Suzuki' },
+  { label: 'Kia', value: 'Kia' },
+  { label: 'Toyota', value: 'Toyota' },
+  { label: 'Honda', value: 'Honda' },
+  { label: 'Multi-Brand Network (All Brands)', value: 'ALL' },
 ];
 
 const DEALERSHIP_TYPES = [
@@ -389,8 +389,8 @@ export const DealerOnboardingPage = () => {
                       className="w-full px-4 py-3 rounded-2xl bg-[#111315] border border-white/10 text-white text-sm focus:outline-none focus:border-[#ED1725] transition-colors"
                     >
                       {BRAND_OPTIONS.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
+                        <option key={b.value} value={b.value}>
+                          {b.label}
                         </option>
                       ))}
                     </select>

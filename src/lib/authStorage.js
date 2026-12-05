@@ -164,9 +164,11 @@ export function saveAuthSession(token, user) {
 export function clearAuthSession(role = null) {
   if (typeof window === 'undefined') return;
   try {
-    // 1. Always clear this tab's sessionStorage
+    // 1. Always clear this tab's sessionStorage and any legacy top-level localStorage keys
     sessionStorage.removeItem('motorcircle_auth_token');
     sessionStorage.removeItem('motorcircle_user');
+    localStorage.removeItem('motorcircle_auth_token');
+    localStorage.removeItem('motorcircle_user');
 
     // 2. Only clear persistent role vault if explicitly asked
     if (role) {

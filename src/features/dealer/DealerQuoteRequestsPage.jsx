@@ -35,8 +35,10 @@ export const DealerQuoteRequestsPage = () => {
   const dealerBrand = (currentUser?.brand || dealer?.brand || dealer?.brandAuthorized || 'Mahindra').trim();
   const isAllBrandDealer =
     dealerBrand.toUpperCase() === 'ALL' ||
+    dealerBrand.toUpperCase() === 'MULTI_BRAND' ||
     dealerBrand.toUpperCase() === 'MULTI-BRAND' ||
     dealerBrand.toUpperCase() === 'MULTI BRAND' ||
+    dealerBrand.toUpperCase() === 'MULTI-BRAND NETWORK' ||
     dealerBrand.toUpperCase() === 'ALL BRANDS';
 
   const [statusFilter, setStatusFilter] = useState('ALL');

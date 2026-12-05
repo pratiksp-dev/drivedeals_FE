@@ -30,12 +30,14 @@ export const AdminCataloguePage = () => {
   const [fuelType, setFuelType] = useState('PETROL');
   const [trans, setTrans] = useState('MANUAL');
   const [successMsg, setSuccessMsg] = useState(null);
+  const [errorMsg, setErrorMsg] = useState(null);
 
-  const handleAddSubmit = (e) => {
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
     if (!modelName.trim() || !varName.trim()) return;
+    setErrorMsg(null);
 
-    addCatalogueCar(
+    const res = await addCatalogueCar(
       {
         brand,
         modelName: modelName.trim(),
@@ -58,6 +60,11 @@ export const AdminCataloguePage = () => {
         active: true,
       }
     );
+
+    if (res && res.success === false) {
+      setErrorMsg(res.error || 'Failed to add vehicle to catalogue.');
+      return;
+    }
 
     setSuccessMsg(`Successfully added ${brand} ${modelName.trim()} with trim ${varName.trim()} to catalogue.`);
     setTimeout(() => setSuccessMsg(null), 4000);
@@ -109,6 +116,13 @@ export const AdminCataloguePage = () => {
           {isAddOpen ? 'Close Form' : 'Add New Model'}
         </PrimaryButton>
       </motion.div>
+
+      {errorMsg && (
+        <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2.5 font-medium">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       {successMsg && (
         <motion.div

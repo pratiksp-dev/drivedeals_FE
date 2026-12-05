@@ -167,6 +167,9 @@ export const GroupsPage = () => {
           <div className="relative">
             <Search className="w-4 h-4 text-[#71717A] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
+              id="groups-search"
+              name="groupsSearch"
+              aria-label="Search groups by model, variant, or city"
               type="text"
               placeholder="Search model, variant or city..."
               value={searchQuery}
@@ -186,6 +189,9 @@ export const GroupsPage = () => {
           {/* Status / Stage select */}
           <div>
             <select
+              id="groups-status-filter"
+              name="groupsStatus"
+              aria-label="Filter by collective stage"
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
               className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#090B0D] border border-white/10 rounded-xl text-white focus:outline-none focus:border-[#ED1725] font-medium"
@@ -201,6 +207,9 @@ export const GroupsPage = () => {
           {/* Brand select */}
           <div>
             <select
+              id="groups-brand-filter"
+              name="groupsBrand"
+              aria-label="Filter by brand"
               value={selectedBrand}
               onChange={(e) => setSelectedBrand(e.target.value)}
               className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#090B0D] border border-white/10 rounded-xl text-white focus:outline-none focus:border-[#ED1725] font-medium"
@@ -217,6 +226,9 @@ export const GroupsPage = () => {
           {/* City select */}
           <div>
             <select
+              id="groups-city-filter"
+              name="groupsCity"
+              aria-label="Filter by regional hub"
               value={selectedCity}
               onChange={(e) => setSelectedCity(e.target.value)}
               className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#090B0D] border border-white/10 rounded-xl text-white focus:outline-none focus:border-[#ED1725] font-medium"

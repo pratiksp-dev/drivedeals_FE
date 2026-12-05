@@ -169,6 +169,9 @@ export const CarsPage = () => {
           <div className="relative lg:col-span-2">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" size={16} />
             <input
+              id="cars-search"
+              name="carsSearch"
+              aria-label="Search cars by brand or model"
               type="text"
               placeholder="Search by brand or model (e.g. Creta, Nexon)..."
               value={searchQuery}
@@ -188,6 +191,9 @@ export const CarsPage = () => {
           {/* Brand select */}
           <div>
             <select
+              id="cars-brand-filter"
+              name="brandFilter"
+              aria-label="Filter by brand"
               value={selectedBrand}
               onChange={(e) => setSelectedBrand(e.target.value)}
               className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#090B0D] border border-white/10 rounded-xl text-white focus:outline-none focus:border-[#ED1725] font-medium"
@@ -204,6 +210,9 @@ export const CarsPage = () => {
           {/* Fuel select */}
           <div>
             <select
+              id="cars-fuel-filter"
+              name="fuelFilter"
+              aria-label="Filter by fuel type"
               value={selectedFuel}
               onChange={(e) => setSelectedFuel(e.target.value)}
               className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#090B0D] border border-white/10 rounded-xl text-white focus:outline-none focus:border-[#ED1725] font-medium"
@@ -220,6 +229,9 @@ export const CarsPage = () => {
           {/* Transmission select */}
           <div>
             <select
+              id="cars-transmission-filter"
+              name="transmissionFilter"
+              aria-label="Filter by transmission"
               value={selectedTransmission}
               onChange={(e) => setSelectedTransmission(e.target.value)}
               className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#090B0D] border border-white/10 rounded-xl text-white focus:outline-none focus:border-[#ED1725] font-medium"
@@ -245,8 +257,10 @@ export const CarsPage = () => {
 
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2">
-              <span className="text-[#71717A] font-medium">Sort Catalogue:</span>
+              <label htmlFor="cars-sort-select" className="text-[#71717A] font-medium">Sort Catalogue:</label>
               <select
+                id="cars-sort-select"
+                name="sortBy"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 className="bg-[#090B0D] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white font-bold focus:outline-none cursor-pointer"

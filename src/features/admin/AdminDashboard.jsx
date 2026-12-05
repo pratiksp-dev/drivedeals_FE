@@ -71,16 +71,8 @@ export const AdminDashboard = () => {
   // Local Goals State for Savings Screen (purely dynamic from live collectives, zero static mocks)
   const [customGoals, setCustomGoals] = useState([]);
 
-  // Fetch admin telemetry on mount
-  useEffect(() => {
-    fetchAdminOverview();
-    if (fetchCars) {
-      fetchCars();
-    }
-    if (fetchAdminNotifications) {
-      fetchAdminNotifications();
-    }
-  }, [fetchAdminOverview, fetchCars, fetchAdminNotifications]);
+  // AdminLayout already triggers fetchAdminOverview() on portal mount;
+  // avoid firing duplicate parallel overview/cars/notifications fetches here.
 
   // Global keyboard shortcut: Ctrl+K or Cmd+K for search
   useEffect(() => {
@@ -139,14 +131,18 @@ export const AdminDashboard = () => {
     : realDealers > 0 ? (realVerifiedDealers / realDealers) * 100 : 0;
 
   // 2. Stat Cards Data purely from DB
+  const quotaTarget = 50000000; // ₹5.00 Cr target
+  const quotaPct = realGMV > 0 ? Math.min(100, Number(((realGMV / quotaTarget) * 100).toFixed(1))) : 0;
+  const platformUserCount = Math.max(nonAdminUsers.length, realBuyers + realDealers);
+  const avgDiscountPct = Number(adminAnalytics?.avgDiscountPercentage ?? 0);
   const statCardsData = [
     {
       id: 'gross-deal-volume',
       title: 'Gross Deal Volume',
       amount: realGMV,
       formattedAmount: gmvFormatted,
-      changePercent: realGMV > 0 ? 18.4 : 0,
-      trend: 'up',
+      changePercent: realGMV > 0 ? quotaPct : 0,
+      trend: realGMV > 0 ? 'up' : 'neutral',
       period: `${realActiveGroups} active groups in DB`,
       sparkline: adminAnalytics?.timeline?.map((t) => Number(t.dealVolume) / 100000) || [realGMV * 0.2, realGMV * 0.4, realGMV * 0.7, realGMV],
       iconName: 'TrendingUp',
@@ -158,10 +154,10 @@ export const AdminDashboard = () => {
       title: 'Collective Buyer Savings',
       amount: realSavings,
       formattedAmount: savingsFormatted,
-      changePercent: realSavings > 0 ? 24.2 : 0,
+      changePercent: realSavings > 0 ? Number(avgDiscountPct.toFixed(1)) : 0,
       trend: realSavings > 0 ? 'up' : 'neutral',
       period: realSavings > 0
-        ? `${adminAnalytics?.avgDiscountPercentage ? `${adminAnalytics.avgDiscountPercentage}%` : ''} live quote concession`
+        ? `${avgDiscountPct ? `${avgDiscountPct}%` : ''} live quote concession`
         : '0 active concessions',
       sparkline: adminAnalytics?.timeline?.map((t) => Number(t.savings) / 100000) || [0, 0, 0, 0],
       iconName: 'PiggyBank',
@@ -173,9 +169,9 @@ export const AdminDashboard = () => {
       title: 'Registered Buyers & Dealers',
       amount: realBuyers + realDealers,
       formattedAmount: `${realBuyers} Buyers • ${realDealers} Dealers`,
-      changePercent: realBuyers + realDealers > 0 ? 14.8 : 0,
-      trend: 'up',
-      period: `${nonAdminUsers.length} platform users in DB (excl. admin)`,
+      changePercent: 0,
+      trend: platformUserCount > 0 ? 'up' : 'neutral',
+      period: `${platformUserCount} platform users in DB (excl. admin)`,
       sparkline: [Math.max(0, realBuyers - 2), realBuyers, realBuyers + realDealers, realBuyers + realDealers],
       iconName: 'Users',
       accentColor: '#38BDF8',
@@ -187,8 +183,8 @@ export const AdminDashboard = () => {
       amount: realVerifiedDealers,
       formattedAmount: `${realVerifiedDealers} / ${realDealers}`,
       changePercent: Number(conversionRate.toFixed(1)),
-      trend: 'up',
-      period: `${realDealers - realVerifiedDealers} pending approval`,
+      trend: realVerifiedDealers > 0 ? 'up' : 'neutral',
+      period: `${Math.max(0, realDealers - realVerifiedDealers)} pending approval`,
       sparkline: [realVerifiedDealers, realVerifiedDealers, realDealers, realDealers],
       iconName: 'CheckCircle2',
       accentColor: '#F59E0B',
@@ -228,8 +224,10 @@ export const AdminDashboard = () => {
     ],
   };
 
-  // 5. Dynamic Spending & Demand Map Clusters from DB (strictly from DB, empty if zero records)
-  const rawHubs = adminAnalytics?.hubDistribution || [];
+  // 5. Dynamic Spending & Demand Map Clusters from DB (strictly from DB, empty if zero active clusters)
+  const rawHubs = (adminAnalytics?.hubDistribution || []).filter(
+    (h) => (h.activeGroups || 0) > 0
+  );
   const dynamicMapClusters = rawHubs.length > 0
     ? rawHubs.map((h, i) => ({
         id: `cluster-${i}`,
@@ -246,14 +244,12 @@ export const AdminDashboard = () => {
     : [];
 
   // 6. Dynamic Budget & Quota from DB (zero static percentages when GMV is 0)
-  const quotaTarget = 50000000; // ₹50 Lakh target
-  const quotaPct = realGMV > 0 ? Math.min(100, Number(((realGMV / quotaTarget) * 100).toFixed(1))) : 0;
   const dynamicBudgetStats = {
     monthlyQuotaTarget: quotaTarget,
     currentFulfilled: realGMV,
     completionPercentage: quotaPct,
     previousMonthComparison: `${realActiveGroups} active demand groups in DB`,
-    remainingTarget: realGMV > 0 && realGMV < quotaTarget ? `₹${((quotaTarget - realGMV) / 100000).toFixed(1)} L remaining` : (realGMV >= quotaTarget ? 'Target Exceeded!' : '₹50.0 L target (0 active bookings)'),
+    remainingTarget: realGMV > 0 && realGMV < quotaTarget ? `₹${((quotaTarget - realGMV) / 10000000).toFixed(2)} Cr remaining` : (realGMV >= quotaTarget ? 'Target Exceeded!' : '₹5.00 Cr target (0 active bookings)'),
     categories: realGMV > 0 ? [
       { name: 'SUVs & Crossovers', percentage: 52, color: '#ED1725', amount: `₹${((realGMV * 0.52) / 100000).toFixed(1)} L` },
       { name: 'Executive Sedans', percentage: 22, color: '#38BDF8', amount: `₹${((realGMV * 0.22) / 100000).toFixed(1)} L` },

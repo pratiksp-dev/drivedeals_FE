@@ -149,7 +149,7 @@ export const AdminUsersPage = () => {
               }`}
             >
               <Users size={14} className={activeFilter === 'ALL' ? 'text-white' : 'text-[#A1A1AA]'} />
-              <span>All Users</span>
+              <span>Platform Users</span>
               <span className="text-[10px] font-mono text-slate-300">({platformUsers.length})</span>
             </button>
 
@@ -197,6 +197,9 @@ export const AdminUsersPage = () => {
           <div className="relative w-full md:w-80">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" size={14} />
             <input
+              id="admin-users-search"
+              name="adminUsersSearch"
+              aria-label="Search users by name, phone, city, or car model"
               type="text"
               placeholder="Search by name, phone, city, car model..."
               value={searchQuery}

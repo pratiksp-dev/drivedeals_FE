@@ -96,7 +96,7 @@ export const BudgetStatsCard = ({ budgetStats = {}, hideAmounts = false }) => {
                 {hideAmounts ? '••••••••' : `₹${(currentFulfilled / 10000000).toFixed(2)} Cr`}
               </div>
               <div className="text-[10px] text-emerald-400 font-mono mt-0.5">
-                82.4% of ₹5.00 Cr target
+                {`${completionPercentage}% of ₹${(monthlyQuotaTarget / 10000000).toFixed(2)} Cr target`}
               </div>
             </div>
 

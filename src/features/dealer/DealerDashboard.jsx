@@ -59,8 +59,10 @@ export const DealerDashboard = () => {
   const dealerBrand = (currentUser?.brand || dealer?.brand || 'Mahindra').trim();
   const isAllBrandDealer =
     dealerBrand.toUpperCase() === 'ALL' ||
+    dealerBrand.toUpperCase() === 'MULTI_BRAND' ||
     dealerBrand.toUpperCase() === 'MULTI-BRAND' ||
     dealerBrand.toUpperCase() === 'MULTI BRAND' ||
+    dealerBrand.toUpperCase() === 'MULTI-BRAND NETWORK' ||
     dealerBrand.toUpperCase() === 'ALL BRANDS';
 
   // Robust brand resolver for any group representation
