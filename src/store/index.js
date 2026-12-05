@@ -93,11 +93,45 @@ function normalizeGroup(g) {
     variant,
     variantId: variant?.id || g.variantId,
     carId: car?.id || g.carId,
+    isCurrentUserMember: Boolean(g.isMember ?? g.isCurrentUserMember),
     targetSize: g.targetMembers || g.targetSize || 15,
     minimumGroupSize: 3,
     memberIds,
     currentMembers: memberCount,
     joinDeadline: g.expiresAt || g.joinDeadline,
+  };
+}
+
+function normalizeQuotationVersion(v, q) {
+  if (!v) return null;
+  const exShowroom = Number(v.exShowroomPrice ?? 0);
+  const registration = Number(v.registrationCharges ?? 0);
+  const insurance = Number(v.insuranceCharges ?? v.insuranceAmount ?? 0);
+  const accessories = Number(v.accessoriesCharges ?? v.accessoriesAmount ?? 0);
+  const other = Number(v.otherCharges ?? 0);
+  const discount = Number(v.groupDiscount ?? v.discountAmount ?? 0);
+  const total = Number(v.totalOnRoadPrice ?? v.calculatedOnRoadPrice ?? 0);
+  return {
+    ...v,
+    quotationId: q?.id || v.quotationId,
+    groupId: q?.groupId || v.groupId,
+    carId: q?.carId || v.carId,
+    variantId: q?.variantId || v.variantId,
+    createdByDealerId: q?.dealer?.id || q?.dealerId || v.createdByDealerId,
+    dealer: q?.dealer || v.dealer,
+    status: v.status || 'PUBLISHED',
+    exShowroomPrice: exShowroom,
+    registrationCharges: registration,
+    insuranceAmount: insurance,
+    accessoriesAmount: accessories,
+    otherCharges: other,
+    discountAmount: discount,
+    calculatedOnRoadPrice: total,
+    deliveryMinDays: v.deliveryTimelineWeeks ? v.deliveryTimelineWeeks * 7 : (v.deliveryMinDays || 7),
+    deliveryMaxDays: v.deliveryTimelineWeeks ? v.deliveryTimelineWeeks * 7 + 7 : (v.deliveryMaxDays || 21),
+    expiresAt: v.validUntil || v.expiresAt,
+    stockStatus: v.stockStatus || 'IN_STOCK',
+    insuranceFlexibilityAllowed: v.insuranceFlexibilityAllowed ?? true,
   };
 }
 
@@ -339,8 +373,32 @@ export const useAppStore = create((set, get) => ({
           .filter(
             (g) => g?.id && !backendIds.has(g.id) && (g.id?.startsWith('grp-') || g.isCurrentUserMember)
           );
+        const mergedGroups = [...normalized, ...localGroups];
+
+        // Sync buyer memberships from backend isMember flags across re-login
+        const activeUserId = state.currentUser?.id;
+        let nextMemberships = state.memberships || [];
+        if (activeUserId && state.currentUser?.role === 'BUYER') {
+          const memberGroups = mergedGroups.filter((g) => g?.isCurrentUserMember);
+          const otherMemberships = nextMemberships.filter((m) => m.buyerId !== activeUserId);
+          const syncedForUser = memberGroups.map((g) => {
+            const existing = nextMemberships.find(
+              (m) => m.groupId === g.id && m.buyerId === activeUserId
+            );
+            return existing || {
+              id: `mem-${activeUserId}-${g.id}`,
+              groupId: g.id,
+              buyerId: activeUserId,
+              status: 'ACTIVE',
+              joinedAt: new Date().toISOString(),
+            };
+          });
+          nextMemberships = [...syncedForUser, ...otherMemberships];
+        }
+
         return {
-          groups: [...normalized, ...localGroups],
+          groups: mergedGroups,
+          memberships: nextMemberships,
           groupsLoading: false,
           groupsFetched: true,
           groupsError: null,
@@ -735,28 +793,25 @@ export const useAppStore = create((set, get) => ({
     try {
       const quotes = await quotationsApi.getQuotationsForGroup(groupId);
       const quoteList = Array.isArray(quotes) ? quotes : [];
-      const normalizedQuotes = quoteList.map((q) => ({
-        ...q,
-        dealerId: q.dealer?.id || q.dealerId,
-      }));
+      const currentGroups = get().groups || [];
+      const normalizedQuotes = quoteList.map((q) => {
+        const grp = currentGroups.find((g) => g.id === q.groupId);
+        const baseQuote = {
+          ...q,
+          dealerId: q.dealer?.id || q.dealerId,
+          carId: q.carId || grp?.carId || grp?.car?.id,
+          variantId: q.variantId || grp?.variantId || grp?.variant?.id,
+        };
+        return {
+          ...baseQuote,
+          currentVersion: q.currentVersion ? normalizeQuotationVersion(q.currentVersion, baseQuote) : null,
+        };
+      });
       const versions = normalizedQuotes.flatMap((q) => {
         const history = Array.isArray(q.versionHistory) ? q.versionHistory : [];
         const current = q.currentVersion ? [q.currentVersion] : [];
-        const all = current.length > 0 ? current : history;
-        return all.map((v) => ({
-          ...v,
-          quotationId: q.id,
-          groupId: q.groupId,
-          createdByDealerId: q.dealer?.id || q.dealerId,
-          dealer: q.dealer,
-          status: v.status || 'PUBLISHED',
-          calculatedOnRoadPrice: v.totalOnRoadPrice || v.calculatedOnRoadPrice || 0,
-          discountAmount: v.groupDiscount || v.discountAmount || 0,
-          deliveryMinDays: v.deliveryTimelineWeeks ? v.deliveryTimelineWeeks * 7 : (v.deliveryMinDays || 7),
-          deliveryMaxDays: v.deliveryTimelineWeeks ? v.deliveryTimelineWeeks * 7 + 7 : (v.deliveryMaxDays || 21),
-          expiresAt: v.validUntil || v.expiresAt,
-          stockStatus: v.stockStatus || 'IN_STOCK',
-        }));
+        const all = history.length > 0 ? history : current;
+        return all.map((v) => normalizeQuotationVersion(v, q)).filter(Boolean);
       });
 
       const dealersFromQuotes = normalizedQuotes
@@ -765,9 +820,13 @@ export const useAppStore = create((set, get) => ({
         .map((d) => ({
           id: d.id,
           businessName: d.dealershipName || d.name,
+          dealershipName: d.dealershipName || d.name,
           brand: d.brand,
           city: d.city,
           rating: d.rating,
+          isVerified: d.isVerified,
+          status: d.status || (d.isVerified ? 'VERIFIED' : 'PENDING_VERIFICATION'),
+          verificationStatus: d.status || (d.isVerified ? 'VERIFIED' : 'PENDING_VERIFICATION'),
         }));
 
       set((state) => {
@@ -795,28 +854,25 @@ export const useAppStore = create((set, get) => ({
     try {
       const quotes = await quotationsApi.getDealerQuotations();
       const quoteList = Array.isArray(quotes) ? quotes : [];
-      const normalizedQuotes = quoteList.map((q) => ({
-        ...q,
-        dealerId: q.dealer?.id || q.dealerId || get().currentUser?.dealerId,
-      }));
+      const currentGroups = get().groups || [];
+      const normalizedQuotes = quoteList.map((q) => {
+        const grp = currentGroups.find((g) => g.id === q.groupId);
+        const baseQuote = {
+          ...q,
+          dealerId: q.dealer?.id || q.dealerId || get().currentUser?.dealerId,
+          carId: q.carId || grp?.carId || grp?.car?.id,
+          variantId: q.variantId || grp?.variantId || grp?.variant?.id,
+        };
+        return {
+          ...baseQuote,
+          currentVersion: q.currentVersion ? normalizeQuotationVersion(q.currentVersion, baseQuote) : null,
+        };
+      });
       const versions = normalizedQuotes.flatMap((q) => {
         const history = Array.isArray(q.versionHistory) ? q.versionHistory : [];
         const current = q.currentVersion ? [q.currentVersion] : [];
-        const all = current.length > 0 ? current : history;
-        return all.map((v) => ({
-          ...v,
-          quotationId: q.id,
-          groupId: q.groupId,
-          createdByDealerId: q.dealer?.id || q.dealerId,
-          dealer: q.dealer,
-          status: v.status || 'PUBLISHED',
-          calculatedOnRoadPrice: v.totalOnRoadPrice || v.calculatedOnRoadPrice || 0,
-          discountAmount: v.groupDiscount || v.discountAmount || 0,
-          deliveryMinDays: v.deliveryTimelineWeeks ? v.deliveryTimelineWeeks * 7 : (v.deliveryMinDays || 7),
-          deliveryMaxDays: v.deliveryTimelineWeeks ? v.deliveryTimelineWeeks * 7 + 7 : (v.deliveryMaxDays || 21),
-          expiresAt: v.validUntil || v.expiresAt,
-          stockStatus: v.stockStatus || 'IN_STOCK',
-        }));
+        const all = history.length > 0 ? history : current;
+        return all.map((v) => normalizeQuotationVersion(v, q)).filter(Boolean);
       });
 
       set((state) => {
@@ -1389,7 +1445,7 @@ export const useAppStore = create((set, get) => ({
         get().fetchAdminAuditEvents(),
         get().fetchAdminNotifications(),
         get().fetchCars(),
-        get().fetchGroups(),
+        get().fetchAdminGroups(),
       ]);
     } finally {
       const { users, dealers, groups, leads, cars } = get();

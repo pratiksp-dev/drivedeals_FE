@@ -29,9 +29,12 @@ export const OfferDetailPage = () => {
     dealers = [],
     variants = [],
     cars = [],
+    groups = [],
     consents = [],
     leads = [],
-    fetchConsents
+    fetchConsents,
+    fetchGroups,
+    fetchCars,
   } = useAppStore();
   const [isConsentOpen, setIsConsentOpen] = useState(false);
 
@@ -39,18 +42,32 @@ export const OfferDetailPage = () => {
     if (typeof fetchConsents === 'function') {
       fetchConsents();
     }
-  }, []);
+    if (groups.length === 0 && typeof fetchGroups === 'function') {
+      fetchGroups();
+    }
+    if (cars.length === 0 && typeof fetchCars === 'function') {
+      fetchCars();
+    }
+  }, [fetchConsents, fetchGroups, fetchCars, groups.length, cars.length]);
 
   const quotation = quotations.find((q) => q.id === offerId);
-  const dealer =
+  const group = groups.find((g) => g.id === quotation?.groupId);
+  const rawDealer =
+    quotation?.dealer ||
     dealers.find((d) => d.id === quotation?.dealerId) ||
-    dealers[0] || { businessName: 'Authorized Dealership', brand: 'Dealership' };
+    { businessName: 'Authorized Dealership', brand: 'Dealership' };
+  const dealer = {
+    ...rawDealer,
+    businessName: rawDealer.dealershipName || rawDealer.businessName || 'Authorized Dealership',
+  };
   const variant =
-    variants.find((v) => v.id === quotation?.variantId) ||
-    variants[0] || { name: 'Trim Variant', fuelType: 'Petrol', transmission: 'Auto' };
+    group?.variant ||
+    variants.find((v) => v.id === (quotation?.variantId || group?.variantId)) ||
+    { name: group?.variantName || 'Trim Variant', fuelType: 'Petrol', transmission: 'Auto' };
   const car =
-    cars.find((c) => c.id === variant?.carId) ||
-    cars[0] || { brand: 'Vehicle', modelName: 'Model' };
+    group?.car ||
+    cars.find((c) => c.id === (quotation?.carId || variant?.carId || group?.carId)) ||
+    { brand: group?.carBrand || 'Vehicle', modelName: group?.carModel || 'Model' };
 
   // All versions of this quotation sorted newest first
   const allVersions = quotationVersions

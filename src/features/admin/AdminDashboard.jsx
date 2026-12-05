@@ -226,7 +226,7 @@ export const AdminDashboard = () => {
 
   // 5. Dynamic Spending & Demand Map Clusters from DB (strictly from DB, empty if zero active clusters)
   const rawHubs = (adminAnalytics?.hubDistribution || []).filter(
-    (h) => (h.activeGroups || 0) > 0
+    (h) => (h.groups || h.activeGroups || 0) > 0
   );
   const dynamicMapClusters = rawHubs.length > 0
     ? rawHubs.map((h, i) => ({
@@ -512,7 +512,7 @@ export const AdminDashboard = () => {
                         Platform Users & Buyer Groups Directory
                       </span>
                       <span className="text-[11px] font-mono text-[#A1A1AA]">
-                        {users.length} accounts
+                        {platformUserCount} accounts
                       </span>
                     </a>
                     <a

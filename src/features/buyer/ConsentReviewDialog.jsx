@@ -42,7 +42,7 @@ export const ConsentReviewDialog = ({
     { label: 'Verified Mobile', val: currentUser?.phone || '-' },
     { label: 'Vehicle & Exact Trim', val: `${car?.brand || 'Vehicle'} ${car?.modelName || car?.model || ''} (${variant?.name || 'Trim'})` },
     { label: 'Delivery Hub', val: `${currentUser?.city || 'Pune'}, Maharashtra` },
-    { label: 'Selected Quotation Benchmark', val: `Ref #${quotation?.id?.slice(-6) || 'QUOTE'} (v${version?.versionNumber || 1}) • ₹${formatINR(version?.calculatedOnRoadPrice || 0)}` },
+    { label: 'Selected Quotation Benchmark', val: `Ref #${quotation?.id?.slice(-6) || 'QUOTE'} (v${version?.versionNumber || 1}) • ${formatINR(version?.calculatedOnRoadPrice || 0)}` },
   ];
 
   const handleConfirmAndShare = async () => {

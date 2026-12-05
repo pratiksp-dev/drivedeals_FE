@@ -85,14 +85,20 @@ export const DealerOffersPage = () => {
               .filter((v) => v.quotationId === quote.id)
               .sort((a, b) => b.versionNumber - a.versionNumber);
             const currentVersion =
-              quote.currentVersion ||
               versions.find((v) => v.status === 'PUBLISHED') ||
-              versions[0] || {
+              versions[0] ||
+              quote.currentVersion || {
                 versionNumber: 1,
-                calculatedOnRoadPrice: 1500000,
-                discountAmount: 25000,
+                calculatedOnRoadPrice: 0,
+                discountAmount: 0,
                 status: 'PUBLISHED',
               };
+            const displayOnRoadPrice = Number(
+              currentVersion.calculatedOnRoadPrice ?? currentVersion.totalOnRoadPrice ?? 0
+            );
+            const displayDiscount = Number(
+              currentVersion.discountAmount ?? currentVersion.groupDiscount ?? 0
+            );
 
             return (
               <motion.div
@@ -118,7 +124,7 @@ export const DealerOffersPage = () => {
                       Calculated On-Road
                     </span>
                     <span className="font-heading font-black text-white text-lg tracking-tight">
-                      {formatINR(currentVersion.calculatedOnRoadPrice)}
+                      {formatINR(displayOnRoadPrice)}
                     </span>
                   </div>
                   <div className="p-4 bg-[#090B0D] rounded-2xl border border-white/10">
@@ -126,7 +132,7 @@ export const DealerOffersPage = () => {
                       Group Concession
                     </span>
                     <span className="font-bold text-[#22C55E] text-base">
-                      − {formatINR(currentVersion.discountAmount)}
+                      − {formatINR(displayDiscount)}
                     </span>
                   </div>
                   <div className="p-4 bg-[#090B0D] rounded-2xl border border-white/10">

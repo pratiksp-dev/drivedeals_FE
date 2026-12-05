@@ -41,7 +41,7 @@ export const DealerLeadsPage = () => {
           <p className="text-xs sm:text-sm text-[#A1A1AA] mt-1 font-normal">
             Buyers who chose your price quote and agreed to be contacted by{' '}
             <strong className="text-white font-bold">
-              {dealer?.businessName || dealer?.dealershipName || 'Your Dealership'}
+              {currentUser?.dealershipName || dealer?.businessName || dealer?.dealershipName || 'Your Dealership'}
             </strong>{' '}
             for test drives and booking.
           </p>
@@ -114,7 +114,7 @@ export const DealerLeadsPage = () => {
                       {lead.buyerPhone || lead.authorizedPhone || lead.phone || 'Authorized Contact'}
                     </span>
                     <span>•</span>
-                    <span>Status: {lead.status?.replace(/_/g, ' ')}</span>
+                    <span>Status: {lead.status === 'DEMO_DELIVERED' ? 'Showroom Connected' : lead.status?.replace(/_/g, ' ')}</span>
                     <span>•</span>
                     <span className="font-mono">Handoff: {formatDate(lead.createdAt)}</span>
                   </div>

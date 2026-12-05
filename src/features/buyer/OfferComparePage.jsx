@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAppStore } from '../../store';
@@ -21,11 +21,53 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { staggerContainer, staggerItem } from '../../lib/animations';
 
 export const OfferComparePage = () => {
-  const { quotationVersions = [], quotations = [], dealers = [], variants = [], cars = [] } = useAppStore();
+  const {
+    quotationVersions = [],
+    quotations = [],
+    dealers = [],
+    variants = [],
+    cars = [],
+    groups = [],
+    memberships = [],
+    currentUser,
+    fetchGroups,
+    fetchCars,
+    fetchQuotations,
+  } = useAppStore();
   const navigate = useNavigate();
   const [selectedVariantFilter, setSelectedVariantFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('price');
   const [expandedOfferIds, setExpandedOfferIds] = useState({});
+
+  useEffect(() => {
+    if (fetchGroups) fetchGroups();
+    if (cars.length === 0 && fetchCars) fetchCars();
+  }, [fetchGroups, fetchCars, cars.length]);
+
+  const myGroupIds = useMemo(() => {
+    const ids = new Set();
+    (groups || []).forEach((g) => {
+      if (g?.isCurrentUserMember) ids.add(g.id);
+    });
+    (memberships || []).forEach((m) => {
+      if (
+        m?.groupId &&
+        (!currentUser?.id || m.buyerId === currentUser.id) &&
+        m.status !== 'LEFT'
+      ) {
+        ids.add(m.groupId);
+      }
+    });
+    return ids;
+  }, [groups, memberships, currentUser?.id]);
+
+  useEffect(() => {
+    if (fetchQuotations && myGroupIds.size > 0) {
+      myGroupIds.forEach((gid) => {
+        fetchQuotations(gid);
+      });
+    }
+  }, [fetchQuotations, myGroupIds]);
 
   const toggleExpand = (id) => {
     setExpandedOfferIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -43,28 +85,54 @@ export const OfferComparePage = () => {
       .filter((qv) => qv.status === 'PUBLISHED')
       .filter((qv) => {
         const q = quotations.find((quote) => quote.id === qv.quotationId);
+        if (!q) return false;
+        const targetGroupId = q.groupId || qv.groupId;
+        if (myGroupIds.size > 0 && targetGroupId && !myGroupIds.has(targetGroupId)) {
+          return false;
+        }
         return isDealerVerified(q?.dealerId || q?.dealer?.id, q?.dealer);
       });
-  }, [quotationVersions, quotations, dealers]);
+  }, [quotationVersions, quotations, dealers, myGroupIds]);
+
+  const resolveOfferEntities = (version) => {
+    const quotation = quotations.find((q) => q.id === version.quotationId);
+    const group = groups.find((g) => g.id === (quotation?.groupId || version?.groupId));
+    const dealer =
+      quotation?.dealer ||
+      version?.dealer ||
+      dealers.find((d) => d.id === (quotation?.dealerId || version?.createdByDealerId)) ||
+      { businessName: 'Authorized Dealership', brand: 'Dealership' };
+    const variantId = quotation?.variantId || version?.variantId || group?.variantId;
+    const variant =
+      group?.variant ||
+      variants.find((v) => v.id === variantId) ||
+      { id: variantId, name: group?.variantName || 'Trim Variant' };
+    const carId = quotation?.carId || version?.carId || variant?.carId || group?.carId;
+    const car =
+      group?.car ||
+      cars.find((c) => c.id === carId) ||
+      { id: carId, brand: group?.carBrand || 'Vehicle', modelName: group?.carModel || 'Model' };
+    return { quotation, group, dealer, variant, car };
+  };
 
   const variantsWithOffers = useMemo(() => {
-    const varIds = Array.from(
-      new Set(
-        publishedVersions
-          .map((v) => {
-            const q = quotations.find((quote) => quote.id === v.quotationId);
-            return q?.variantId;
-          })
-          .filter(Boolean)
-      )
-    );
-    return variants.filter((v) => varIds.includes(v.id));
-  }, [publishedVersions, quotations, variants]);
+    const map = new Map();
+    publishedVersions.forEach((v) => {
+      const { variant, car } = resolveOfferEntities(v);
+      if (variant?.id) {
+        map.set(variant.id, {
+          ...variant,
+          displayName: `${car?.brand ? `${car.brand} ` : ''}${car?.modelName || car?.model || ''} ${variant.name}`.trim(),
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [publishedVersions, quotations, groups, variants, cars]);
 
   const offersToCompare = useMemo(() => {
     let list = publishedVersions.filter((v) => {
-      const q = quotations.find((quote) => quote.id === v.quotationId);
-      if (selectedVariantFilter !== 'ALL' && q?.variantId !== selectedVariantFilter) {
+      const { variant } = resolveOfferEntities(v);
+      if (selectedVariantFilter !== 'ALL' && variant?.id !== selectedVariantFilter) {
         return false;
       }
       return true;
@@ -126,7 +194,7 @@ export const OfferComparePage = () => {
             <option value="ALL">All Available Variants ({variantsWithOffers.length})</option>
             {variantsWithOffers.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.name}
+                {v.displayName || v.name}
               </option>
             ))}
           </select>
@@ -158,16 +226,7 @@ export const OfferComparePage = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {offersToCompare.map((version) => {
-            const quotation = quotations.find((q) => q.id === version.quotationId);
-            const dealer =
-              dealers.find((d) => d.id === quotation?.dealerId) ||
-              dealers[0] || { businessName: 'Authorized Dealership', brand: 'Dealership' };
-            const variant =
-              variants.find((v) => v.id === quotation?.variantId) ||
-              variants[0] || { name: 'Trim Variant' };
-            const car =
-              cars.find((c) => c.id === variant?.carId) ||
-              cars[0] || { brand: 'Vehicle', modelName: 'Model' };
+            const { quotation, dealer, variant, car } = resolveOfferEntities(version);
             const isLowest = version.calculatedOnRoadPrice === lowestPrice && lowestPrice > 0;
             const isExpanded = !!expandedOfferIds[version.id];
 
@@ -192,7 +251,7 @@ export const OfferComparePage = () => {
                       <div className="flex items-center gap-2">
                         <span className="font-heading font-bold text-sm text-white flex items-center gap-1.5">
                           <Building2 size={14} className="text-[#ED1725]" />
-                          {dealer.businessName}
+                          {dealer.dealershipName || dealer.businessName || 'Authorized Dealership'}
                         </span>
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-400 font-semibold border border-emerald-500/30">
                           <ShieldCheck size={11} className="stroke-[2.5]" />
@@ -206,7 +265,7 @@ export const OfferComparePage = () => {
 
                     <div>
                       <div className="text-[10px] font-bold text-[#A1A1AA] uppercase tracking-wider">
-                        {car.brand}
+                        {car.brand} {car.modelName || car.model || ''}
                       </div>
                       <h3 className="font-heading font-black text-lg text-white">{variant.name}</h3>
                     </div>

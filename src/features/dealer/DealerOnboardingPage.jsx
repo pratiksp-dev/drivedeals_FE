@@ -49,18 +49,36 @@ const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
 
 export const DealerOnboardingPage = () => {
-  const { currentUser, submitDealerOnboarding, fetchCurrentDealer } = useAppStore();
+  const { currentUser, submitDealerOnboarding, fetchCurrentDealer, logout } = useAppStore();
   const navigate = useNavigate();
 
   const draftKey = `drivedeals_onboarding_draft_${currentUser?.id || currentUser?.dealerId || 'dealer'}`;
 
-  const [currentStep, setCurrentStep] = useState(0);
+  const loadInitialDraft = () => {
+    try {
+      const savedDraft = localStorage.getItem(draftKey);
+      if (savedDraft) {
+        return JSON.parse(savedDraft);
+      }
+    } catch (e) {
+      console.warn('Failed to parse draft from localStorage:', e);
+    }
+    return null;
+  };
+
+  const initialDraft = loadInitialDraft();
+
+  const [currentStep, setCurrentStep] = useState(() =>
+    typeof initialDraft?.step === 'number' ? initialDraft.step : 0
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDraftSaving, setIsDraftSaving] = useState(false);
-  const [draftNotice, setDraftNotice] = useState(null);
+  const [draftNotice, setDraftNotice] = useState(() =>
+    initialDraft?.data ? 'Continuing your dealership onboarding from your saved progress.' : null
+  );
   const [errors, setErrors] = useState({});
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     dealershipName: currentUser?.dealershipName || currentUser?.name || '',
     legalEntityName: '',
     brand: currentUser?.brand || 'Mahindra',
@@ -76,48 +94,48 @@ export const DealerOnboardingPage = () => {
     designation: 'Dealer Principal',
     contactEmail: currentUser?.email || '',
     contactPhone: currentUser?.phone || '',
-  });
+    ...(initialDraft?.data || {}),
+  }));
 
-  // 1. Resume saved draft from localStorage or backend on mount
+  // 1. Sync with backend dealer profile & restore saved step if localStorage was cleared
   useEffect(() => {
-    try {
-      const savedDraft = localStorage.getItem(draftKey);
-      if (savedDraft) {
-        const parsed = JSON.parse(savedDraft);
-        if (parsed.data) {
-          setFormData((prev) => ({ ...prev, ...parsed.data }));
-          if (typeof parsed.step === 'number') {
-            setCurrentStep(parsed.step);
-          }
-          setDraftNotice('Continuing your dealership onboarding from your saved progress.');
+    let active = true;
+    fetchCurrentDealer().then((dealer) => {
+      if (!active || !dealer) return;
+      setFormData((prev) => ({
+        ...prev,
+        dealershipName: prev.dealershipName || dealer.dealershipName || '',
+        legalEntityName: prev.legalEntityName || dealer.legalEntityName || '',
+        brand: prev.brand || dealer.brand || 'Mahindra',
+        dealershipType: prev.dealershipType || dealer.dealershipType || DEALERSHIP_TYPES[0],
+        dealerCode: prev.dealerCode || dealer.dealerCode || '',
+        gstin: prev.gstin || dealer.gstin || '',
+        panNumber: prev.panNumber || dealer.panNumber || '',
+        address: prev.address || dealer.address || '',
+        city: prev.city || dealer.city || 'Pune',
+        state: prev.state || dealer.state || 'Maharashtra',
+        pincode: prev.pincode || dealer.pincode || '411045',
+        contactPerson: prev.contactPerson || dealer.contactPerson || '',
+        contactEmail: prev.contactEmail || dealer.contactEmail || '',
+        contactPhone: prev.contactPhone || dealer.contactPhone || '',
+      }));
+
+      // If no local draft step existed, resume at furthest saved backend section
+      const localRaw = localStorage.getItem(draftKey);
+      if (!localRaw && dealer.onboardingStatus === 'IN_PROGRESS') {
+        let resumeStep = 0;
+        if (dealer.legalEntityName && dealer.dealerCode) resumeStep = 1;
+        if (dealer.gstin && dealer.panNumber) resumeStep = 2;
+        if (dealer.address && dealer.pincode) resumeStep = 3;
+        if (resumeStep > 0) {
+          setCurrentStep(resumeStep);
+          setDraftNotice('Resumed your dealership onboarding from saved progress.');
         }
-      } else {
-        // Attempt fetch from backend
-        fetchCurrentDealer().then((dealer) => {
-          if (dealer) {
-            setFormData((prev) => ({
-              ...prev,
-              dealershipName: dealer.dealershipName || prev.dealershipName,
-              legalEntityName: dealer.legalEntityName || prev.legalEntityName,
-              brand: dealer.brand || prev.brand,
-              dealershipType: dealer.dealershipType || prev.dealershipType,
-              dealerCode: dealer.dealerCode || prev.dealerCode,
-              gstin: dealer.gstin || prev.gstin,
-              panNumber: dealer.panNumber || prev.panNumber,
-              address: dealer.address || prev.address,
-              city: dealer.city || prev.city,
-              state: dealer.state || prev.state,
-              pincode: dealer.pincode || prev.pincode,
-              contactPerson: dealer.contactPerson || prev.contactPerson,
-              contactEmail: dealer.contactEmail || prev.contactEmail,
-              contactPhone: dealer.contactPhone || prev.contactPhone,
-            }));
-          }
-        });
       }
-    } catch (e) {
-      console.warn('Failed to parse draft from localStorage:', e);
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [draftKey, fetchCurrentDealer]);
 
   // 2. Auto-save keystrokes and current step to localStorage draft
@@ -225,8 +243,11 @@ export const DealerOnboardingPage = () => {
       setIsDraftSaving(true);
       persistDraftLocally(formData, currentStep);
       await submitDealerOnboarding(formData, true);
-      setDraftNotice('Draft saved successfully! You can resume from this point at any time.');
-      setTimeout(() => setDraftNotice(null), 4000);
+      logout();
+      navigate('/login', {
+        state: { draftSaved: true },
+        replace: true,
+      });
     } catch (e) {
       console.warn('Failed to save draft to backend:', e);
     } finally {
@@ -315,7 +336,7 @@ export const DealerOnboardingPage = () => {
 
       {/* Form Content Card */}
       <div className="bg-[#17191D] rounded-3xl border border-white/10 p-6 sm:p-10 shadow-2xl">
-        <form onSubmit={handleFinalSubmit} className="space-y-6">
+        <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
           <AnimatePresence mode="wait">
             {/* Step 0: Franchise & Legal Identity */}
             {currentStep === 0 && (
@@ -792,6 +813,7 @@ export const DealerOnboardingPage = () => {
             <div className="w-full sm:w-auto">
               {currentStep < STEPS.length - 1 ? (
                 <PrimaryButton
+                  key="btn-next-step"
                   type="button"
                   onClick={handleNextStep}
                   className="w-full sm:w-auto font-bold flex items-center justify-center gap-2 px-6 py-3 text-xs"
@@ -801,7 +823,9 @@ export const DealerOnboardingPage = () => {
                 </PrimaryButton>
               ) : (
                 <PrimaryButton
-                  type="submit"
+                  key="btn-final-submit"
+                  type="button"
+                  onClick={handleFinalSubmit}
                   disabled={isSubmitting}
                   className="w-full sm:w-auto font-bold flex items-center justify-center gap-2 px-8 py-3 text-xs shadow-lg shadow-[#ED1725]/20"
                 >
